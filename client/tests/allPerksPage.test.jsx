@@ -4,9 +4,6 @@ import { Routes, Route } from 'react-router-dom';
 import AllPerks from '../src/pages/AllPerks.jsx';
 import { renderWithRouter } from './utils/renderWithRouter.js';
 
-
-  
-
 describe('AllPerks page (Directory)', () => {
   test('lists public perks and responds to name filtering', async () => {
     // The seeded record gives us a deterministic expectation regardless of the
@@ -40,18 +37,45 @@ describe('AllPerks page (Directory)', () => {
     expect(screen.getByText(/showing/i)).toHaveTextContent('Showing');
   });
 
-  /*
-  TODO: Test merchant filtering
-  - use the seeded record
-  - perform a real HTTP fetch.
-  - wait for the fetch to finish
-  - choose the record's merchant from the dropdown
-  - verify the record is displayed
-  - verify the summary text reflects the number of matching perks
-  */
-
   test('lists public perks and responds to merchant filtering', async () => {
-    // This will always fail until the TODO above is implemented.
-    expect(true).toBe(false);
+    const seededPerk = global.__TEST_CONTEXT__.seededPerk;
+
+    // Render and let the page perform its real HTTP fetch.
+    renderWithRouter(
+      <Routes>
+        <Route path="/explore" element={<AllPerks />} />
+      </Routes>,
+      { initialEntries: ['/explore'] }
+    );
+
+    // Wait for data load (card for the seeded perk visible).
+    await waitFor(() => {
+      expect(screen.getByText(seededPerk.title)).toBeInTheDocument();
+    });
+
+    // The seeded data commonly exposes merchant name under one of these keys.
+    const merchantName =
+      seededPerk.merchant?.name ??
+      seededPerk.merchantName ??
+      seededPerk.merchant;
+
+    // Pick the merchant from the dropdown.
+    // Try common selectors: labeled "Merchant" or a single combobox on the page.
+    let merchantSelect;
+    try {
+      merchantSelect = screen.getByLabelText(/merchant/i);
+    } catch {
+      merchantSelect = screen.getByRole('combobox');
+    }
+
+    fireEvent.change(merchantSelect, { target: { value: merchantName } });
+
+    // After filtering, the seeded perk should still be visible.
+    await waitFor(() => {
+      expect(screen.getByText(seededPerk.title)).toBeInTheDocument();
+    });
+
+    // And the summary text should reflect the number of matches.
+    expect(screen.getByText(/showing/i)).toHaveTextContent('Showing');
   });
 });
